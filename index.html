@@ -1,0 +1,397 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#141A2E">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="Trip">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="apple-touch-icon" href="icons/icon-180.png">
+<link rel="icon" href="icons/icon-192.png">
+<title>Switzerland & Italy Trip</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Lora:wght@600;700&family=Noto+Sans+TC:wght@400;500;700&display=swap" rel="stylesheet">
+<style id="css">
+/* VOICE: a travel companion — calm, confident, bilingual
+   IDEA: the trip PDF brought to life: navy cover band, boarding-pass flights, a day timeline
+   PICTURE: Kristy's own photos — collage on the cover, one hero photo per day
+   COLOUR and TYPE: navy #141A2E field, white pages, gold #D8B26E accent; Lora titles, Inter + Noto Sans TC
+   LAYOUT: cover band → tabs → day chips → selected day; edit mode adds controls in place */
+:root{color-scheme:light dark;--bg:light-dark(#FFFFFF,#0F1424);--card:light-dark(#F4F6FA,#1A2138);--line:light-dark(#E1E6EE,#2A3352);--ink:light-dark(#1E2433,#EEF1F7);--mute:light-dark(#646B7D,#A3ABC2);--zh:light-dark(#566B5E,#A9C2B1);--navy:#141A2E;--gold:#D8B26E;--goldd:light-dark(#9C7224,#E2C185);--tipbg:light-dark(#FBF6EA,#262A33);--red:light-dark(#B3261E,#FF8A80)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 Inter,"Noto Sans TC",system-ui,sans-serif;overflow-x:clip}
+.zh{font-family:"Noto Sans TC",sans-serif}
+button,input,select,textarea{font:inherit;color:inherit}
+button{cursor:pointer}
+:focus-visible{outline:3px solid var(--gold);outline-offset:2px}
+.cover{background:var(--navy);color:#F6EFE2;padding:calc(12px + env(safe-area-inset-top)) max(4vw,14px) 22px;border-radius:0 0 28px 28px}
+.collage{display:grid;grid-auto-flow:dense;grid-template-columns:repeat(6,minmax(0,1fr));grid-auto-rows:clamp(54px,9vw,104px);gap:6px;margin-bottom:18px}
+.collage div{border-radius:10px;overflow:hidden;background:#232B47}
+.collage div:nth-child(1){grid-column:span 2;grid-row:span 2}
+.collage img{width:100%;height:100%;object-fit:cover;display:block}
+.cover h1{font:700 clamp(32px,6vw,52px)/1.05 Lora,serif;margin:0;color:#FFF8EC;text-wrap:balance}
+.cover .zhT{color:var(--gold);font-size:clamp(17px,2.6vw,22px);letter-spacing:.12em;margin-top:6px;font-weight:500}
+.cover .dates{color:#C9C2B2;margin-top:8px;font-size:15px}
+.bar{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin-top:16px}
+.tabs{display:flex;gap:4px;background:#1F2742;padding:4px;border-radius:999px}
+.tab{border:0;background:none;color:#C9CEDD;padding:9px 16px;border-radius:999px;min-height:40px;font-weight:600;font-size:15px}
+.tab.on{background:#F6EFE2;color:var(--navy)}
+.sp{flex:1}
+.pill{border:1px solid #3A4466;background:#1F2742;color:#F6EFE2;border-radius:999px;padding:9px 14px;min-height:40px;font-size:14px;font-weight:600}
+.pill.gold{background:var(--gold);border-color:var(--gold);color:var(--navy)}
+.status{font-size:13px;color:#A9B1C8;min-width:60px}
+main{max-width:980px;margin:0 auto;padding:18px max(4vw,14px,env(safe-area-inset-left)) calc(60px + env(safe-area-inset-bottom))}
+.chips{display:flex;gap:8px;overflow-x:auto;scroll-snap-type:x mandatory;padding:2px 2px 10px;margin:0 -2px}
+.chip{flex:none;scroll-snap-align:start;border:1px solid var(--line);background:var(--bg);border-radius:14px;padding:8px 12px;text-align:left;min-width:104px;min-height:44px}
+.chip b{display:block;font-size:12px;color:var(--goldd);letter-spacing:.04em}
+.chip span{display:block;font-size:13px;font-weight:600;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:150px}
+.chip.on{background:var(--navy);border-color:var(--navy);color:#fff}.chip.on b{color:var(--gold)}
+.hero{position:relative;border-radius:22px;overflow:hidden;aspect-ratio:5/2;background:linear-gradient(135deg,#1F2A44,#3A4466);margin-top:6px}
+.hero img{width:100%;height:100%;object-fit:cover;display:block}
+.hero .shade{position:absolute;inset:0;background:linear-gradient(90deg,rgba(14,18,34,.6),rgba(14,18,34,.08) 60%,transparent)}
+.hero .num{position:absolute;left:clamp(14px,3vw,26px);top:clamp(12px,2.5vw,22px);color:#fff}
+.hero .num small{display:block;font-size:13px;letter-spacing:.2em;font-weight:600}
+.hero .num strong{font:700 clamp(40px,8vw,64px)/.95 Lora,serif}
+.hero .photoBtn{position:absolute;right:12px;bottom:12px}
+.dhead{display:flex;flex-wrap:wrap;gap:10px 16px;align-items:flex-end;margin:16px 0 6px}
+.dhead .t{flex:1 1 320px}
+.date{color:var(--goldd);font-weight:700;font-size:14px}
+h2{font:700 clamp(26px,4.4vw,36px)/1.1 Lora,serif;margin:4px 0 2px;text-wrap:balance}
+.pz{color:var(--zh);font-size:17px}
+.stay{display:inline-flex;gap:8px;align-items:center;background:var(--card);border-radius:999px;padding:7px 14px;font-size:14px;margin-top:8px}
+.stay b{color:var(--goldd);font-size:12px}
+.tools{display:flex;flex-wrap:wrap;gap:8px;margin:12px 0 4px}
+.btn{border:1px solid var(--line);background:var(--bg);border-radius:12px;padding:10px 14px;min-height:44px;font-size:14px;font-weight:600}
+.btn.pri{background:var(--navy);color:#fff;border-color:var(--navy)}
+.btn.danger{color:var(--red)}
+.tl{margin-top:14px;position:relative}
+.row{display:grid;grid-template-columns:146px 22px minmax(0,1fr) auto;gap:0 8px;padding:9px 0;border-bottom:1px dotted var(--line);align-items:start}
+.row .tm{text-align:right;font-weight:700;font-size:14px;white-space:nowrap;padding-top:1px;font-variant-numeric:tabular-nums}
+.row .dot{width:11px;height:11px;border-radius:50%;border:2px solid var(--ink);margin:5px auto 0;background:var(--bg)}
+.row .en{font-size:16px}
+.row .zt{color:var(--zh);font-size:15px}
+.row .tip{margin-top:5px;padding:6px 10px;border-left:3px solid var(--gold);background:var(--tipbg);border-radius:0 8px 8px 0;font-size:14px;color:var(--goldd)}
+.row.key .tm{color:var(--goldd)}.row.key .dot{background:var(--gold);border-color:var(--gold)}
+.row.key .en{font-weight:700}
+.rtools{display:flex;gap:4px}
+.ic{border:1px solid var(--line);background:var(--bg);border-radius:10px;width:40px;height:40px;font-size:15px;line-height:1}
+.note{margin-top:18px;background:var(--navy);color:#EEF1F7;border-radius:16px;padding:14px 18px}
+.note b{color:var(--gold);font-size:13px;letter-spacing:.06em}
+.note .z{color:#B9C0D4;margin-top:4px}
+.empty{padding:26px;text-align:center;color:var(--mute);border:1px dashed var(--line);border-radius:14px;margin-top:14px}
+.cards{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(100%,300px),1fr));gap:12px;margin-top:8px}
+.card{background:var(--card);border-radius:16px;padding:16px}
+.card h3{margin:0;font:700 20px/1.2 Lora,serif}
+.card .m{color:var(--mute);font-size:14px;margin-top:4px}
+.pass{display:flex;align-items:center;gap:10px;margin:6px 0}
+.pass .c{font:700 28px/1 Lora,serif}
+.pass .ln{flex:1;border-top:2px dashed var(--gold);position:relative}
+.big{font-size:20px;font-weight:700}
+h4{font:700 24px/1.2 Lora,serif;margin:22px 0 4px}
+.sub{color:var(--mute);font-size:14px;margin:0 0 6px}
+.mask{position:fixed;inset:0;background:rgba(8,10,20,.55);display:flex;align-items:flex-end;justify-content:center;z-index:9;padding:10px}
+@media(min-width:640px){.mask{align-items:center}}
+.dlg{background:var(--bg);border-radius:20px;width:min(560px,100%);max-height:92vh;overflow:auto;padding:20px}
+.dlg h3{margin:0 0 12px;font:700 22px/1.2 Lora,serif}
+.f{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px}
+.f label{display:flex;flex-direction:column;gap:4px;font-size:13px;font-weight:600;color:var(--mute)}
+.f .w{grid-column:1/-1}
+.f input,.f textarea,.f select{font-size:16px;padding:10px 12px;border:1px solid var(--line);border-radius:10px;background:var(--bg);min-height:44px}
+.f textarea{min-height:64px;resize:vertical}
+.f .chk{flex-direction:row;align-items:center;gap:8px;color:var(--ink)}
+.f .chk input{min-height:auto;width:20px;height:20px}
+.acts{display:flex;gap:8px;justify-content:flex-end;margin-top:16px;flex-wrap:wrap}
+.toast{position:fixed;left:50%;bottom:20px;transform:translateX(-50%);background:var(--navy);color:#fff;padding:10px 16px;border-radius:999px;font-size:14px;z-index:10}
+.lang{display:flex;gap:4px}
+.bdg{display:inline-block;font-size:12px;font-weight:700;letter-spacing:.04em;padding:2px 9px;border-radius:999px;margin-left:8px;vertical-align:2px;white-space:nowrap}
+.bdg.booked{background:light-dark(#E3F1E6,#1E3A27);color:light-dark(#1F6B35,#8FD6A3)}
+.bdg.tobook,.bdg.toreserve{border:1.5px solid var(--gold);color:var(--goldd)}
+.blist{display:grid;gap:8px;margin-top:8px}
+.bitem{display:grid;grid-template-columns:120px minmax(0,1fr) auto;gap:10px;align-items:center;text-align:left;background:var(--card);border:0;border-radius:14px;padding:12px 14px;min-height:56px}
+.bitem small{display:block;color:var(--goldd);font-weight:700;font-size:12px}
+@media(max-width:600px){.bitem{grid-template-columns:minmax(0,1fr) auto}.bitem .bd{grid-column:1/-1;order:-1}}
+body.en-only .zh-line{display:none}body.zh-only .en-line{display:none}
+@media(max-width:600px){.row{grid-template-columns:78px 18px minmax(0,1fr)}.row .rtools{grid-column:3;margin-top:6px}.row .tm{font-size:13px;white-space:normal}.collage{grid-template-columns:repeat(4,minmax(0,1fr))}.collage div:nth-child(n+14){display:none}}
+@media(prefers-reduced-motion:no-preference){.hero img{animation:fade .5s ease}@keyframes fade{from{opacity:.3}}}
+</style>
+</head>
+<body>
+<div id="app"></div>
+<script src="data.js"></script>
+<script>
+{
+const ui = {tab:'days', day:0, edit:false, lang:'both', status:''};
+try{ const u=JSON.parse(localStorage.getItem('tripui')||'{}'); Object.assign(ui,u); }catch(e){}
+let S=null, PREV=null, timer=null, dirty=false;
+const $=s=>document.querySelector(s);
+const esc=v=>String(v??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const uid=()=>Math.random().toString(36).slice(2,9);
+const WD=['Sunday','Monday','Tuesday','Wednesday','Thursday','Friday','Saturday'],WZ=['日','一','二','三','四','五','六'];
+const MO=['January','February','March','April','May','June','July','August','September','October','November','December'];
+const pd=s=>{const [y,m,d]=s.split('-').map(Number);return new Date(Date.UTC(y,m-1,d))};
+const iso=d=>d.toISOString().slice(0,10);
+const addD=(s,n)=>{const d=pd(s);d.setUTCDate(d.getUTCDate()+n);return iso(d)};
+const dEn=s=>{const d=pd(s);return `${WD[d.getUTCDay()]}, ${MO[d.getUTCMonth()]} ${d.getUTCDate()}`};
+const dZh=s=>{const d=pd(s);return `${d.getUTCMonth()+1}月${d.getUTCDate()}日（週${WZ[d.getUTCDay()]}）`};
+const dShort=s=>{const d=pd(s);return `${MO[d.getUTCMonth()].slice(0,3)} ${d.getUTCDate()}`};
+const t12=t=>{if(!t)return'';let[h,m]=t.split(':').map(Number);const ap=h>=12?'PM':'AM';h=h%12||12;return{s:`${h}:${String(m).padStart(2,'0')}`,ap}};
+function timeLabel(a){
+  if(a.label) return a.label;
+  if(!a.start) return '';
+  const s=t12(a.start), e=t12(a.end), pre=a.approx?'~':'';
+  if(!a.end) return `${pre}${s.s} ${s.ap}`;
+  return s.ap===e.ap?`${pre}${s.s} – ${e.s} ${e.ap}`:`${pre}${s.s} ${s.ap} – ${e.s} ${e.ap}`;
+}
+const nights=h=>Math.max(0,Math.round((pd(h.checkOut)-pd(h.checkIn))/864e5));
+function stayFor(date){
+  const h=S.hotels.find(h=>h.checkIn<=date&&date<h.checkOut); if(!h) return null;
+  return {h,n:Math.round((pd(date)-pd(h.checkIn))/864e5)+1,t:nights(h)};
+}
+function saveUi(){try{localStorage.setItem('tripui',JSON.stringify({tab:ui.tab,day:ui.day,edit:ui.edit,lang:ui.lang}))}catch(e){}}
+
+
+/* ---------- persistence: IndexedDB on this device ---------- */
+const DB='trip-planner', STORE='kv';
+function idb(){return new Promise((res,rej)=>{const r=indexedDB.open(DB,1);r.onupgradeneeded=()=>r.result.createObjectStore(STORE);r.onsuccess=()=>res(r.result);r.onerror=()=>rej(r.error)})}
+async function kvGet(k){const db=await idb();return new Promise((res,rej)=>{const q=db.transaction(STORE).objectStore(STORE).get(k);q.onsuccess=()=>res(q.result);q.onerror=()=>rej(q.error)})}
+async function kvSet(k,v){const db=await idb();return new Promise((res,rej)=>{const t=db.transaction(STORE,'readwrite');t.objectStore(STORE).put(v,k);t.oncomplete=()=>res();t.onerror=()=>rej(t.error)})}
+let baseline='';
+function changed(){
+  dirty=true; ui.status='Saving…'; render();
+  clearTimeout(timer); timer=setTimeout(save,500);
+}
+async function save(){
+  if(!dirty) return;
+  try{ await kvSet('prev', JSON.parse(baseline)); await kvSet('state', S); baseline=JSON.stringify(S); dirty=false; ui.status='Saved on this device'; }
+  catch(e){ ui.status='Could not save — storage blocked?'; }
+  PREV = await kvGet('prev').catch(()=>null);
+  render();
+}
+function undo(){ if(!PREV) return; S=PREV; PREV=null; ui.day=Math.min(ui.day,S.days.length-1); toast('Undid last change'); dirty=true; ui.status='Saving…'; render(); clearTimeout(timer); timer=setTimeout(async()=>{ try{await kvSet('state',S); await kvSet('prev',null); baseline=JSON.stringify(S); dirty=false; ui.status='Saved on this device';}catch(e){ui.status='Could not save';} render();},300); }
+function exportBackup(){
+  const blob=new Blob([JSON.stringify(S,null,1)],{type:'application/json'});
+  const a=document.createElement('a'); a.href=URL.createObjectURL(blob); a.download='trip-backup-'+new Date().toISOString().slice(0,10)+'.json'; document.body.appendChild(a); a.click(); setTimeout(()=>{URL.revokeObjectURL(a.href);a.remove()},1000);
+  toast('Backup file saved — send it to whoever should get your changes');
+}
+function importBackup(){
+  const inp=document.createElement('input'); inp.type='file'; inp.accept='application/json,.json';
+  inp.onchange=async()=>{const f=inp.files[0]; if(!f)return;
+    try{const d=JSON.parse(await f.text()); if(!d||!Array.isArray(d.days)||!Array.isArray(d.hotels)) throw 0;
+      confirmBox('Restore this backup?', `It has ${d.days.length} days and ${d.hotels.length} hotels and replaces what's on this device now (you can Undo).`, 'Restore', ()=>{S=d; ui.day=0; changed(); toast('Backup restored')});
+    }catch(e){toast("That file isn't a trip backup")}};
+  inp.click();
+}
+function resetTrip(){confirmBox('Reset to the original itinerary?','All edits on this device are replaced by the original plan (you can Undo once).','Reset',()=>{S=JSON.parse(JSON.stringify(window.DEFAULT_STATE)); ui.day=0; changed();})}
+function resizeImage(file){return new Promise((res,rej)=>{const img=new Image();img.onload=()=>{const W=1600,s=Math.min(1,W/img.width);const c=document.createElement('canvas');c.width=Math.round(img.width*s);c.height=Math.round(img.height*s);c.getContext('2d').drawImage(img,0,0,c.width,c.height);URL.revokeObjectURL(img.src);res(c.toDataURL('image/jpeg',0.8))};img.onerror=rej;img.src=URL.createObjectURL(file)})}
+
+/* ---------- UI helpers ---------- */
+function toast(m){const t=document.createElement('div');t.className='toast';t.textContent=m;document.body.appendChild(t);setTimeout(()=>t.remove(),2200)}
+function form(title, fields, vals, onOk, extra){
+  const m=document.createElement('div'); m.className='mask';
+  m.innerHTML=`<div class="dlg" role="dialog" aria-modal="true" aria-label="${esc(title)}"><h3>${esc(title)}</h3><form class="f">${fields.map(f=>{
+    const v=vals[f.k]??''; const cls=f.w?'w':'';
+    if(f.type==='checkbox') return `<label class="chk ${cls}"><input type="checkbox" name="${f.k}" ${v?'checked':''}>${esc(f.l)}</label>`;
+    if(f.type==='textarea') return `<label class="${cls}">${esc(f.l)}<textarea name="${f.k}">${esc(v)}</textarea></label>`;
+    if(f.type==='select') return `<label class="${cls}">${esc(f.l)}<select name="${f.k}">${f.opts.map(o=>`<option value="${esc(o[0])}" ${o[0]===v?'selected':''}>${esc(o[1])}</option>`).join('')}</select></label>`;
+    return `<label class="${cls}">${esc(f.l)}<input type="${f.type||'text'}" name="${f.k}" value="${esc(v)}" ${f.req?'required':''}></label>`;
+  }).join('')}${extra||''}<div class="acts w"><button type="button" class="btn" data-x>Cancel</button><button class="btn pri">Save</button></div></form></div>`;
+  document.body.appendChild(m);
+  const fm=m.querySelector('form'); const close=()=>m.remove();
+  m.querySelector('[data-x]').onclick=close; m.onclick=e=>{if(e.target===m)close()};
+  m.addEventListener('keydown',e=>{if(e.key==='Escape')close()});
+  fm.onsubmit=e=>{e.preventDefault(); const o={}; fields.forEach(f=>{const el=fm.elements[f.k]; o[f.k]=f.type==='checkbox'?el.checked:el.value.trim()}); if(onOk(o)!==false) close();};
+  setTimeout(()=>{const el=fm.querySelector('input,textarea,select'); el&&el.focus()},30);
+  return m;
+}
+function confirmBox(title, msg, okLabel, onOk, extra){
+  const m=document.createElement('div'); m.className='mask';
+  m.innerHTML=`<div class="dlg" role="alertdialog" aria-modal="true"><h3>${esc(title)}</h3><p>${esc(msg)}</p>${extra||''}<div class="acts"><button class="btn" data-x>Cancel</button><button class="btn pri" data-ok>${esc(okLabel)}</button></div></div>`;
+  document.body.appendChild(m);
+  m.querySelector('[data-x]').onclick=()=>m.remove(); m.onclick=e=>{if(e.target===m)m.remove()};
+  m.querySelector('[data-ok]').onclick=()=>{onOk(m); m.remove()};
+  m.querySelector('[data-ok]').focus();
+}
+
+/* ---------- editing actions ---------- */
+const actFields=[
+  {k:'start',l:'Start time',type:'time'},{k:'end',l:'End time (optional)',type:'time'},
+  {k:'approx',l:'Approximate time (~)',type:'checkbox',w:1},
+  {k:'label',l:'Or a custom time label (e.g. Morning, After dinner)',w:1},
+  {k:'en',l:'Activity (English)',w:1,req:1},{k:'zh',l:'活動（中文）',w:1},
+  {k:'tipEn',l:'Tip / note (English, optional)',type:'textarea',w:1},{k:'tipZh',l:'提示（中文，選填）',type:'textarea',w:1},
+  {k:'status',l:'Booking status',type:'select',w:1,opts:[['','No booking needed'],['booked','Booked ✓'],['tobook','To book'],['toreserve','To reserve']]},
+  {k:'key',l:'Highlight this (special dinner, booking…)',type:'checkbox',w:1}];
+function editAct(di, ai){
+  const d=S.days[di], a=ai==null?{start:'',end:'',approx:false,label:'',en:'',zh:'',tipEn:'',tipZh:'',key:false,status:''}:d.items[ai];
+  const orig={start:a.start,end:a.end,label:a.label};
+  form(ai==null?'Add activity':'Edit activity', actFields, a, o=>{
+    if(!o.en){toast('Add the activity name');return false}
+    if(ai!=null && o.label===orig.label && (o.start!==orig.start||o.end!==orig.end)) o.label=''; // picked new times → drop old label
+    if(ai==null){
+      const it=Object.assign({id:uid()},o); let pos=d.items.length;
+      if(o.start){const i=d.items.findIndex(x=>x.start&&x.start>o.start); if(i>=0)pos=i;}
+      d.items.splice(pos,0,it);
+    } else Object.assign(d.items[ai],o);
+    changed();
+  });
+}
+function delAct(di, ai){
+  const a=S.days[di].items[ai];
+  confirmBox('Delete activity?', `“${a.en}” will be removed from this day.`, 'Delete', ()=>{S.days[di].items.splice(ai,1); changed();});
+}
+function moveAct(di, ai, dir){const it=S.days[di].items, j=ai+dir; if(j<0||j>=it.length)return; [it[ai],it[j]]=[it[j],it[ai]]; changed();}
+function sortActs(di){const it=S.days[di].items; it.sort((a,b)=>(a.start||'99')<(b.start||'99')?-1:1); changed(); toast('Sorted by start time');}
+function editDay(di){
+  const d=S.days[di];
+  form('Edit day', [{k:'date',l:'Date',type:'date',req:1},{k:'en',l:'Title (English)',w:1,req:1},{k:'zh',l:'標題（中文）',w:1},
+    {k:'noteEn',l:'Travel tip (English, optional)',type:'textarea',w:1},{k:'noteZh',l:'旅遊提示（中文，選填）',type:'textarea',w:1}], d, o=>{
+    Object.assign(d,o); S.days.sort((a,b)=>a.date<b.date?-1:a.date>b.date?1:0); ui.day=S.days.indexOf(d); changed();
+  });
+}
+function addDay(di){
+  const after=S.days[di];
+  const extra=`<label class="chk w"><input type="checkbox" name="shift" checked>Move the following days one day later</label>`;
+  form('Add a day after '+dShort(after.date), [{k:'en',l:'Title (English)',w:1,req:1},{k:'zh',l:'標題（中文）',w:1}], {}, o=>{
+    if(!o.en){toast('Give the day a title');return false}
+    const shift=document.querySelector('.mask [name=shift]').checked;
+    if(shift){ S.days.slice(di+1).forEach(x=>x.date=addD(x.date,1)); S.hotels.forEach(h=>{ if(h.checkIn>after.date) h.checkIn=addD(h.checkIn,1); if(h.checkOut>after.date) h.checkOut=addD(h.checkOut,1); }); S.flights.forEach(f=>{if(f.date>after.date)f.date=addD(f.date,1)}); }
+    S.days.splice(di+1,0,{id:uid(),date:addD(after.date,1),en:o.en,zh:o.zh,photo:'',noteEn:'',noteZh:'',items:[]});
+    S.days.sort((a,b)=>a.date<b.date?-1:a.date>b.date?1:0); ui.day=di+1; changed();
+    if(shift) toast('Later days, hotels and flights moved +1 day');
+  }, extra);
+}
+function delDay(di){
+  if(S.days.length<2){toast('A trip needs at least one day');return}
+  const d=S.days[di];
+  confirmBox(`Remove Day ${di+1}?`, `${dEn(d.date)} — “${d.en}” and its ${d.items.length} activities will be removed.`, 'Remove day', m=>{
+    const shift=m.querySelector('[name=shift]').checked;
+    S.days.splice(di,1);
+    if(shift){ S.days.slice(di).forEach(x=>x.date=addD(x.date,-1)); S.hotels.forEach(h=>{ if(h.checkIn>d.date) h.checkIn=addD(h.checkIn,-1); if(h.checkOut>d.date) h.checkOut=addD(h.checkOut,-1); }); S.flights.forEach(f=>{if(f.date>d.date)f.date=addD(f.date,-1)}); }
+    ui.day=Math.max(0,Math.min(di,S.days.length-1)); changed();
+  }, `<label class="f" style="display:block"><span class="chk" style="display:flex;gap:8px;align-items:center"><input type="checkbox" name="shift" style="width:20px;height:20px">Move the following days one day earlier</span></label>`);
+}
+async function changePhoto(di){
+  const inp=document.createElement('input'); inp.type='file'; inp.accept='image/*';
+  inp.onchange=async()=>{const f=inp.files[0]; if(!f)return;
+    try{S.days[di].photo=await resizeImage(f); changed();}catch(e){toast("Couldn't read that photo")}};
+  inp.click();
+}
+const hotelFields=[{k:'cityEn',l:'City',req:1},{k:'cityZh',l:'城市（中文）'},{k:'en',l:'Hotel name',w:1,req:1},{k:'zh',l:'飯店名稱（中文）',w:1},{k:'checkIn',l:'Check-in',type:'date',req:1},{k:'checkOut',l:'Check-out',type:'date',req:1}];
+function editHotel(hi){
+  const h=hi==null?{cityEn:'',cityZh:'',en:'',zh:'',checkIn:S.days[0].date,checkOut:addD(S.days[0].date,1)}:S.hotels[hi];
+  form(hi==null?'Add hotel':'Edit hotel', hotelFields, h, o=>{
+    if(!o.en||!o.checkIn||!o.checkOut){toast('Name and dates are needed');return false}
+    if(o.checkOut<=o.checkIn){toast('Check-out must be after check-in');return false}
+    if(hi==null) S.hotels.push(Object.assign({id:uid()},o)); else Object.assign(S.hotels[hi],o);
+    S.hotels.sort((a,b)=>a.checkIn<b.checkIn?-1:1); changed();
+  });
+}
+function delHotel(hi){const h=S.hotels[hi]; confirmBox('Delete hotel?', `${h.en} (${dShort(h.checkIn)} – ${dShort(h.checkOut)}) will be removed.`, 'Delete', ()=>{S.hotels.splice(hi,1);changed()});}
+const flightFields=[{k:'no',l:'Flight no.',req:1},{k:'airline',l:'Airline'},{k:'fromC',l:'From (code)',req:1},{k:'toC',l:'To (code)',req:1},{k:'fromN',l:'From (city)'},{k:'toN',l:'To (city)'},{k:'date',l:'Date',type:'date',req:1},{k:'arrNote',l:'Arrival note (e.g. +1 day)'},{k:'dep',l:'Departs',type:'time'},{k:'arr',l:'Arrives',type:'time'}];
+function editFlight(fi){
+  const f=fi==null?{no:'',airline:'',fromC:'',toC:'',fromN:'',toN:'',date:S.days[0].date,dep:'',arr:'',arrNote:''}:S.flights[fi];
+  form(fi==null?'Add flight':'Edit flight', flightFields, f, o=>{ if(fi==null)S.flights.push(Object.assign({id:uid()},o)); else Object.assign(S.flights[fi],o); S.flights.sort((a,b)=>a.date<b.date?-1:1); changed(); });
+}
+function delFlight(fi){const f=S.flights[fi]; confirmBox('Delete flight?', `${f.no} ${f.fromC} → ${f.toC} will be removed.`, 'Delete', ()=>{S.flights.splice(fi,1);changed()});}
+function editTrip(){form('Trip details',[{k:'title',l:'Trip title',w:1},{k:'titleZh',l:'標題（中文）',w:1},{k:'subtitle',l:'Subtitle',w:1},{k:'subtitleZh',l:'副標題（中文）',w:1},{k:'fare',l:'Fare note',w:1},{k:'fareZh',l:'票價（中文）',w:1}],S,o=>{Object.assign(S,o);changed()})}
+
+/* ---------- render ---------- */
+const BL={booked:'Booked 已預訂',tobook:'To book 待預訂',toreserve:'To reserve 待訂位'};
+const badge=s=>BL[s]?`<span class="bdg ${s}" style="margin-left:0;margin-top:4px">${BL[s]}</span>`:'';
+const L=(en,zh,cls='')=>`${en?`<div class="en-line ${cls}">${esc(en)}</div>`:''}${zh?`<div class="zh-line zh ${cls}">${esc(zh)}</div>`:''}`;
+function renderCover(){
+  const ph=S.days.map(d=>d.photo).filter(Boolean).slice(0,15);
+  const first=S.days[0]?.date, last=S.days[S.days.length-1]?.date;
+  const fmt=s=>{const d=pd(s);return `${MO[d.getUTCMonth()]} ${d.getUTCDate()}, ${d.getUTCFullYear()}`};
+  return `<header class="cover">
+  ${ph.length?`<div class="collage">${ph.map(p=>`<div><img src="${esc(p)}" alt=""></div>`).join('')}</div>`:''}
+  <h1>${esc(S.title)}</h1><div class="zhT zh">${esc(S.titleZh)}　${esc(S.subtitleZh)}</div>
+  <div class="dates">${esc(S.subtitle)} · ${first?fmt(first):''} – ${last?fmt(last):''} · ${S.days.length} days</div>
+  <div class="bar"><div class="tabs" role="tablist">${[['days','Days'],['book','Bookings'],['hotels','Hotels'],['flights','Flights']].map(t=>`<button class="tab ${ui.tab===t[0]?'on':''}" data-tab="${t[0]}" role="tab" aria-selected="${ui.tab===t[0]}">${t[1]}</button>`).join('')}</div>
+  <div class="sp"></div><span class="status" aria-live="polite">${esc(ui.status)}</span>
+  <div class="lang">${[['both','EN+中'],['en','EN'],['zh','中']].map(l=>`<button class="pill ${ui.lang===l[0]?'gold':''}" data-lang="${l[0]}">${l[1]}</button>`).join('')}</div>
+  ${PREV&&ui.edit?`<button class="pill" data-undo>Undo</button>`:''}
+  ${ui.edit?`<button class="pill" data-backup>Backup</button><button class="pill" data-restore>Restore</button><button class="pill" data-reset>Reset</button>`:''}
+  <button class="pill ${ui.edit?'gold':''}" data-edit>${ui.edit?'Done editing':'Edit'}</button></div></header>`;
+}
+function renderDays(){
+  const di=ui.day=Math.min(ui.day,S.days.length-1), d=S.days[di];
+  const chips=`<nav class="chips" aria-label="Days">${S.days.map((x,i)=>`<button class="chip ${i===di?'on':''}" data-day="${i}"><b>Day ${i+1} · ${dShort(x.date)}</b><span>${esc(x.en)}</span></button>`).join('')}</nav>`;
+  const st=stayFor(d.date);
+  const rows=d.items.map((a,i)=>`<div class="row ${a.key?'key':''}"><div class="tm">${esc(timeLabel(a))}</div><div><div class="dot"></div></div>
+    <div>${L(a.en,a.zh)}${a.status?`<div>${badge(a.status)}</div>`:''}${a.tipEn||a.tipZh?`<div class="tip">${L(a.tipEn,a.tipZh)}</div>`:''}</div>
+    ${ui.edit?`<div class="rtools"><button class="ic" data-up="${i}" aria-label="Move up">↑</button><button class="ic" data-down="${i}" aria-label="Move down">↓</button><button class="ic" data-ea="${i}" aria-label="Edit">✎</button><button class="ic" data-da="${i}" aria-label="Delete" style="color:var(--red)">✕</button></div>`:'<div></div>'}</div>`).join('');
+  return `${chips}
+  <div class="hero">${d.photo?`<img src="${esc(d.photo)}" alt="">`:''}<div class="shade"></div><div class="num"><small>DAY</small><strong>${String(di+1).padStart(2,'0')}</strong></div>
+  ${ui.edit?`<button class="pill photoBtn" data-photo>Change photo</button>`:''}</div>
+  <div class="dhead"><div class="t"><div class="date"><span class="en-line" style="display:inline">${dEn(d.date)}</span>　<span class="zh-line zh" style="display:inline">${dZh(d.date)}</span></div>
+  <h2 class="en-line">${esc(d.en)}</h2><div class="pz zh zh-line">${esc(d.zh)}</div>
+  ${st?`<div class="stay"><b>STAY 住宿</b><span>${esc(st.h.en)} — night ${st.n}/${st.t}</span></div>`:(di<S.days.length-1&&ui.edit?`<div class="stay"><b>STAY</b><span>No hotel covers this night — add one in Hotels</span></div>`:'')}</div></div>
+  ${ui.edit?`<div class="tools"><button class="btn pri" data-add>+ Add activity</button><button class="btn" data-eday>Edit day</button><button class="btn" data-sort>Sort by time</button><button class="btn" data-addday>+ Add day after</button><button class="btn danger" data-delday>Remove day</button></div>`:''}
+  <div class="tl">${rows||`<div class="empty">No plans yet for this day.${ui.edit?'':' Tap Edit to add some.'}</div>`}</div>
+  ${d.noteEn||d.noteZh?`<div class="note"><b>TRAVEL TIP · 旅遊提示</b>${d.noteEn?`<div class="en-line">${esc(d.noteEn)}</div>`:''}${d.noteZh?`<div class="z zh zh-line">${esc(d.noteZh)}</div>`:''}</div>`:''}`;
+}
+function renderHotels(){
+  const total=S.hotels.reduce((a,h)=>a+nights(h),0);
+  return `<h4>Where you'll stay <span class="zh" style="color:var(--goldd);font-size:18px">住宿</span></h4><p class="sub">${S.hotels.length} hotels · ${total} nights. Each day shows the hotel whose dates cover that night.</p>
+  ${ui.edit?`<div class="tools"><button class="btn pri" data-addh>+ Add hotel</button></div>`:''}
+  <div class="cards">${S.hotels.map((h,i)=>`<div class="card"><div class="date">${esc(h.cityEn)} <span class="zh">${esc(h.cityZh)}</span></div><h3>${esc(h.en)}</h3><div class="zh zh-line" style="color:var(--zh)">${esc(h.zh)}</div>
+  <div class="m">${dShort(h.checkIn)} → ${dShort(h.checkOut)} · <b>${nights(h)} night${nights(h)===1?'':'s'}</b></div>
+  ${ui.edit?`<div class="tools"><button class="btn" data-eh="${i}">Edit</button><button class="btn danger" data-dh="${i}">Delete</button></div>`:''}</div>`).join('')}</div>`;
+}
+function renderFlights(){
+  const tf=t=>{const x=t12(t);return x?`${x.s} ${x.ap}`:''};
+  return `<h4>Flights <span class="zh" style="color:var(--goldd);font-size:18px">航班</span></h4><p class="sub">${esc(S.fare)} · <span class="zh">${esc(S.fareZh)}</span></p>
+  ${ui.edit?`<div class="tools"><button class="btn pri" data-addf>+ Add flight</button><button class="btn" data-trip>Edit trip title & fare</button></div>`:''}
+  <div class="cards">${S.flights.map((f,i)=>`<div class="card"><div class="date">${dEn(f.date)} · ${esc(f.no)}</div>
+  <div class="pass"><span class="c">${esc(f.fromC)}</span><span class="ln"></span><span class="c">${esc(f.toC)}</span></div>
+  <div class="m" style="display:flex;justify-content:space-between"><span>${esc(f.fromN)}</span><span>${esc(f.toN)}</span></div>
+  <div style="display:flex;justify-content:space-between;margin-top:8px"><span class="big">${tf(f.dep)}</span><span class="big">${tf(f.arr)} <small style="font-size:13px;color:var(--mute)">${esc(f.arrNote)}</small></span></div>
+  <div class="m">${esc(f.airline)}</div>
+  ${ui.edit?`<div class="tools"><button class="btn" data-ef="${i}">Edit</button><button class="btn danger" data-df="${i}">Delete</button></div>`:''}</div>`).join('')}</div>`;
+}
+function renderBook(){
+  const all=[]; S.days.forEach((d,di)=>d.items.forEach(a=>{if(a.status)all.push({d,di,a})}));
+  const sec=(title,zh,list,empty)=>`<h4>${title} <span class="zh" style="color:var(--goldd);font-size:18px">${zh}</span></h4><p class="sub">${list.length} item${list.length===1?'':'s'}</p>
+  ${list.length?`<div class="blist">${list.map(x=>`<button class="bitem" data-goto="${x.di}"><span class="bd"><small>Day ${x.di+1} · ${dShort(x.d.date)}</small>${esc(timeLabel(x.a))}</span><span>${L(x.a.en,x.a.zh)}</span>${badge(x.a.status)}</button>`).join('')}</div>`:`<div class="empty">${empty}</div>`}`;
+  return sec('Still to book','待預訂',all.filter(x=>x.a.status!=='booked'),'Everything is booked.')+sec('Booked','已預訂',all.filter(x=>x.a.status==='booked'),'Nothing marked as booked yet.')
+   +`<p class="sub" style="margin-top:14px">Change an activity's booking status in Edit mode on its day.</p>`;
+}
+function render(){
+  document.body.className=ui.lang==='en'?'en-only':ui.lang==='zh'?'zh-only':'';
+  const body=ui.tab==='book'?renderBook():ui.tab==='hotels'?renderHotels():ui.tab==='flights'?renderFlights():renderDays();
+  $('#app').innerHTML=renderCover()+`<main>${body}</main>`;
+  const on=(sel,fn)=>document.querySelectorAll(sel).forEach(el=>el.onclick=()=>fn(el));
+  on('[data-tab]',el=>{ui.tab=el.dataset.tab;saveUi();render()});
+  on('[data-lang]',el=>{ui.lang=el.dataset.lang;saveUi();render()});
+  on('[data-edit]',()=>{ui.edit=!ui.edit;saveUi();render()});
+  on('[data-undo]',undo);
+  on('[data-day]',el=>{ui.day=+el.dataset.day;saveUi();render();document.querySelector('.chip.on')?.scrollIntoView({inline:'center',block:'nearest'})});
+  const di=ui.day;
+  on('[data-add]',()=>editAct(di,null)); on('[data-ea]',el=>editAct(di,+el.dataset.ea)); on('[data-da]',el=>delAct(di,+el.dataset.da));
+  on('[data-up]',el=>moveAct(di,+el.dataset.up,-1)); on('[data-down]',el=>moveAct(di,+el.dataset.down,1));
+  on('[data-eday]',()=>editDay(di)); on('[data-addday]',()=>addDay(di)); on('[data-delday]',()=>delDay(di)); on('[data-sort]',()=>sortActs(di));
+  on('[data-photo]',()=>changePhoto(di));
+  on('[data-addh]',()=>editHotel(null)); on('[data-eh]',el=>editHotel(+el.dataset.eh)); on('[data-dh]',el=>delHotel(+el.dataset.dh));
+  on('[data-addf]',()=>editFlight(null)); on('[data-ef]',el=>editFlight(+el.dataset.ef)); on('[data-df]',el=>delFlight(+el.dataset.df));
+  on('[data-trip]',editTrip);
+  on('[data-backup]',exportBackup); on('[data-restore]',importBackup); on('[data-reset]',resetTrip);
+  on('[data-goto]',el=>{ui.tab='days';ui.day=+el.dataset.goto;saveUi();render();window.scrollTo(0,0)});
+}
+document.addEventListener('keydown',e=>{ if(ui.tab!=='days'||document.querySelector('.mask')||/INPUT|TEXTAREA|SELECT/.test(e.target.tagName))return;
+  if(e.key==='ArrowRight'&&ui.day<S.days.length-1){ui.day++;saveUi();render()} if(e.key==='ArrowLeft'&&ui.day>0){ui.day--;saveUi();render()} });
+document.addEventListener('visibilitychange',()=>{if(document.hidden&&dirty)save()});
+(async()=>{
+  try{ S=await kvGet('state'); PREV=await kvGet('prev'); }catch(e){ ui.status='Storage unavailable — edits will not be kept'; }
+  if(!S) S=JSON.parse(JSON.stringify(window.DEFAULT_STATE));
+  baseline=JSON.stringify(S); ui.status=ui.status||''; render();
+})();
+if('serviceWorker' in navigator && (location.protocol==='https:'||location.hostname==='localhost')) navigator.serviceWorker.register('sw.js').catch(()=>{});
+}
+</script>
+</body>
+</html>
