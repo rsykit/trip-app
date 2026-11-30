@@ -1,7 +1,7 @@
 // Offline support: cache the app and photos, refresh in the background.
-const CACHE = 'trip-v2';
+const CACHE = 'trip-v3';
 const FILES = [
-  './', 'index.html', 'data.js', 'manifest.webmanifest',
+  './', 'index.html', 'data.js', 'firebase-config.js', 'manifest.webmanifest',
   'icons/icon-180.png', 'icons/icon-192.png', 'icons/icon-512.png',
   'img/day01.jpg',
   'img/day02.jpg',
@@ -27,10 +27,13 @@ self.addEventListener('activate', e => {
 });
 self.addEventListener('fetch', e => {
   if (e.request.method !== 'GET') return;
+  const url = new URL(e.request.url);
+  const ours = url.origin === location.origin;
+  const lib = /fonts\.(googleapis|gstatic)\.com$/.test(url.hostname) || (url.hostname === 'www.gstatic.com' && url.pathname.startsWith('/firebasejs/'));
+  if (!ours && !lib) return; // let live sync traffic go straight to the network
   e.respondWith(caches.match(e.request).then(hit => {
     const net = fetch(e.request).then(r => {
-      const u = new URL(e.request.url);
-      if ((r.ok && u.origin === location.origin) || /fonts\.(googleapis|gstatic)\.com$/.test(u.hostname)) { const copy = r.clone(); caches.open(CACHE).then(c => c.put(e.request, copy)); }
+      if (r.ok && (ours || lib)) { const copy = r.clone(); caches.open(CACHE).then(c => c.put(e.request, copy)); }
       return r;
     }).catch(() => hit);
     return hit || net;

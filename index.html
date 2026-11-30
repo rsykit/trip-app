@@ -126,6 +126,7 @@ body.en-only .zh-line{display:none}body.zh-only .en-line{display:none}
 <body>
 <div id="app"></div>
 <script src="data.js"></script>
+<script src="firebase-config.js"></script>
 <script>
 {
 const ui = {tab:'days', day:0, edit:false, lang:'both', status:''};
@@ -170,14 +171,133 @@ function changed(){
 }
 async function save(){
   if(!dirty) return;
-  try{ await kvSet('prev', JSON.parse(baseline)); await kvSet('state', S); baseline=JSON.stringify(S); dirty=false; ui.status='Saved on this device'; }
+  try{ await kvSet('prev', JSON.parse(baseline)); await kvSet('state', S); baseline=JSON.stringify(S); dirty=false; ui.status=sync.on?'Syncing…':'Saved on this device'; }
   catch(e){ ui.status='Could not save — storage blocked?'; }
   PREV = await kvGet('prev').catch(()=>null);
-  render();
+  push(); render();
 }
-function undo(){ if(!PREV) return; S=PREV; PREV=null; ui.day=Math.min(ui.day,S.days.length-1); toast('Undid last change'); dirty=true; ui.status='Saving…'; render(); clearTimeout(timer); timer=setTimeout(async()=>{ try{await kvSet('state',S); await kvSet('prev',null); baseline=JSON.stringify(S); dirty=false; ui.status='Saved on this device';}catch(e){ui.status='Could not save';} render();},300); }
+function undo(){ if(!PREV) return; S=PREV; PREV=null; ui.day=Math.min(ui.day,S.days.length-1); toast('Undid last change'); dirty=true; ui.status='Saving…'; render(); clearTimeout(timer); timer=setTimeout(async()=>{ try{await kvSet('state',S); await kvSet('prev',null); baseline=JSON.stringify(S); dirty=false; ui.status=sync.on?'Syncing…':'Saved on this device';}catch(e){ui.status='Could not save';} push(); render();},300); }
+
+/* ---------- live sync: Firebase Firestore, shared by a secret trip code ----------
+   The trip is stored as one document: trips/{code}. Each day is its own field, so two people
+   editing different days never overwrite each other. Photos live in trips/{code}/photos. */
+const CFG=window.FIREBASE_CONFIG&&window.FIREBASE_CONFIG.projectId?window.FIREBASE_CONFIG:null;
+const sync={on:false,id:null,fb:null,ref:null,last:null,photos:{},unsub:[],deferred:null};
+const same=(a,b)=>JSON.stringify(a)===JSON.stringify(b);
+const validCode=c=>typeof c==='string'&&/^[A-Za-z0-9_-]{20,64}$/.test(c);
+const newCode=()=>{const a=new Uint8Array(18);crypto.getRandomValues(a);return btoa(String.fromCharCode(...a)).replace(/\+/g,'-').replace(/\//g,'_')};
+const shareUrl=c=>location.origin+location.pathname+'?trip='+c;
+const photoSrc=p=>p&&p.startsWith('fs:')?(sync.photos[p.slice(3)]||''):p;
+function enc(st){const {days,...meta}=st;const o={meta:JSON.stringify(meta),order:days.map(d=>d.id)};days.forEach(d=>o['d_'+d.id]=JSON.stringify(d));return o}
+function dec(o){
+  const ord=o.order||[], days=Object.keys(o).filter(k=>k.startsWith('d_')).map(k=>JSON.parse(o[k]));
+  const pos=d=>{const i=ord.indexOf(d.id);return i<0?1e9:i};
+  days.sort((a,b)=>a.date<b.date?-1:a.date>b.date?1:pos(a)-pos(b));
+  return {...JSON.parse(o.meta),days};
+}
+const strip=o=>{const r={};Object.keys(o).forEach(k=>{if(k==='meta'||k==='order'||k.startsWith('d_'))r[k]=o[k]});return r};
+/* 3-way merge: keep remote, except fields this device changed since the last sync */
+function merge(remote){
+  if(!sync.last) return remote;
+  const local=enc(S), base=sync.last, out={...remote};
+  new Set([...Object.keys(local),...Object.keys(base)]).forEach(k=>{
+    if(same(local[k],base[k])) return;
+    if(local[k]===undefined) delete out[k]; else out[k]=local[k];
+  });
+  return out;
+}
+async function loadFb(){
+  if(sync.fb) return sync.fb;
+  const V='10.14.1', B=`https://www.gstatic.com/firebasejs/${V}/`;
+  const [app,fs]=await Promise.all([import(B+'firebase-app.js'),import(B+'firebase-firestore.js')]);
+  const a=app.initializeApp(CFG);
+  let db; try{ db=fs.initializeFirestore(a,{localCache:fs.persistentLocalCache({tabManager:fs.persistentMultipleTabManager()})}); }catch(e){ db=fs.getFirestore(a); }
+  return sync.fb={fs,db};
+}
+function setSyncStatus(s){ui.status=s;const el=document.querySelector('.status');if(el)el.textContent=s}
+function applyRemote(data){
+  if(document.querySelector('.mask')){sync.deferred=data;return} // don't swap data under an open form
+  sync.deferred=null;
+  const remote=strip(data), merged=merge(remote);
+  sync.last=remote; kvSet('synclast',remote).catch(()=>{});
+  const next=dec(merged);
+  if(!same(next,S)){
+    const curId=S.days[ui.day]?.id; S=next;
+    const i=S.days.findIndex(d=>d.id===curId); ui.day=i>=0?i:Math.min(ui.day,S.days.length-1);
+    baseline=JSON.stringify(S); kvSet('state',S).catch(()=>{}); render();
+  }
+  if(!same(merged,remote)) push();
+  setSyncStatus(navigator.onLine?'Synced ✓':'Offline — will sync later');
+}
+setInterval(()=>{if(sync.deferred&&!document.querySelector('.mask'))applyRemote(sync.deferred)},800);
+function push(){
+  if(!sync.on||!sync.ref) return;
+  const {fs,db}=sync.fb;
+  S.days.forEach(d=>{ if(d.photo&&d.photo.startsWith('data:')){ // move new photos into their own documents
+    const pid=uid(), data=d.photo; sync.photos[pid]=data; d.photo='fs:'+pid;
+    fs.setDoc(fs.doc(db,'trips',sync.id,'photos',pid),{data}).catch(()=>toast("A photo couldn't sync"));
+  }});
+  const cur=enc(S), base=sync.last||{}, patch={};
+  Object.keys(cur).forEach(k=>{if(!same(cur[k],base[k]))patch[k]=cur[k]});
+  Object.keys(base).forEach(k=>{if(!(k in cur))patch[k]=fs.deleteField()});
+  if(!Object.keys(patch).length) return;
+  patch.updatedAt=fs.serverTimestamp();
+  sync.last=cur; sync.deferred=null; kvSet('synclast',cur).catch(()=>{}); kvSet('state',S).catch(()=>{});
+  setSyncStatus(navigator.onLine?'Syncing…':'Offline — will sync later');
+  fs.setDoc(sync.ref,patch,{merge:true}).then(()=>setSyncStatus('Synced ✓')).catch(e=>{setSyncStatus('Sync failed — check connection');console.error(e)});
+}
+async function startSync(code,{fresh}={}){
+  if(!CFG) return;
+  stopSync(true);
+  sync.id=code; sync.on=true; localStorage.setItem('tripcode',code);
+  if(fresh){sync.last=null; await kvSet('synclast',null).catch(()=>{})}
+  else sync.last=await kvGet('synclast').catch(()=>null)||null;
+  setSyncStatus('Connecting…'); render();
+  let fb; try{fb=await loadFb()}catch(e){setSyncStatus('Offline — sync will start when online');sync.on=false;return}
+  const {fs,db}=fb; sync.ref=fs.doc(db,'trips',code);
+  sync.unsub.push(fs.onSnapshot(sync.ref,snap=>{
+    if(snap.exists()) applyRemote(snap.data());
+    else if(!snap.metadata.fromCache){ sync.last={}; push(); } // brand-new trip: upload this device's copy
+  },e=>{setSyncStatus('Sync error — is the trip code right?');console.error(e)}));
+  sync.unsub.push(fs.onSnapshot(fs.collection(db,'trips',code,'photos'),qs=>{
+    let ch=false; qs.forEach(d=>{if(sync.photos[d.id]!==d.data().data){sync.photos[d.id]=d.data().data;ch=true}}); if(ch) render();
+  },()=>{}));
+}
+function stopSync(quiet){
+  sync.unsub.forEach(f=>f()); sync.unsub=[]; sync.on=false; sync.ref=null; sync.deferred=null;
+  if(!quiet){ // keep photos on this device as normal images
+    S.days.forEach(d=>{if(d.photo&&d.photo.startsWith('fs:'))d.photo=photoSrc(d.photo)});
+    localStorage.removeItem('tripcode'); kvSet('synclast',null).catch(()=>{}); kvSet('state',S).catch(()=>{});
+    history.replaceState(null,'',location.pathname); setSyncStatus('Saved on this device'); render();
+  }
+}
+function shareDlg(){
+  const m=document.createElement('div'); m.className='mask';
+  const body=!CFG?`<p>Live sync isn't set up yet. Put your Firebase project settings in <b>firebase-config.js</b> (the README explains how), then publish the app again.</p>`
+   :sync.on?`<p>Everyone who opens this link sees the same trip, and edits show up on all phones within a second or two.</p>
+     <div class="f"><label class="w">Share link<input readonly value="${esc(shareUrl(sync.id))}" data-link></label></div>
+     <p class="sub">Anyone with the link can view and edit, so only send it to people on the trip. On iPhone, open the link in Safari, then Share → Add to Home Screen.</p>
+     <div class="acts"><button class="btn danger" data-stop>Stop syncing on this device</button><button class="btn" data-x>Close</button><button class="btn pri" data-copy>${navigator.share?'Share link':'Copy link'}</button></div>`
+   :`<p><b>Start a shared trip</b> — uploads the trip on this device and gives you a link to send to everyone else.</p>
+     <div class="acts" style="justify-content:flex-start;margin-top:0"><button class="btn pri" data-start>Start sharing this trip</button></div>
+     <p style="margin-top:20px"><b>Join a shared trip</b> — paste the link someone sent you. It replaces the trip on this device.</p>
+     <div class="f"><label class="w">Link or trip code<input data-join placeholder="https://…?trip=…"></label></div>
+     <div class="acts"><button class="btn" data-x>Close</button><button class="btn pri" data-dojoin>Join</button></div>`;
+  m.innerHTML=`<div class="dlg" role="dialog" aria-modal="true" aria-label="Sync"><h3>Sync between phones</h3>${body}${!CFG?'<div class="acts"><button class="btn" data-x>Close</button></div>':''}</div>`;
+  document.body.appendChild(m);
+  const q=s=>m.querySelector(s), close=()=>m.remove();
+  m.onclick=e=>{if(e.target===m)close()}; m.querySelectorAll('[data-x]').forEach(b=>b.onclick=close);
+  q('[data-copy]')&&(q('[data-copy]').onclick=async()=>{const u=shareUrl(sync.id);
+    if(navigator.share){try{await navigator.share({title:S.title,url:u})}catch(e){}} else {try{await navigator.clipboard.writeText(u);toast('Link copied')}catch(e){q('[data-link]').select()}}});
+  q('[data-stop]')&&(q('[data-stop]').onclick=()=>{close();stopSync();toast('This device is no longer syncing')});
+  q('[data-start]')&&(q('[data-start]').onclick=()=>{close();const c=newCode();history.replaceState(null,'','?trip='+c);startSync(c,{fresh:true});setTimeout(shareDlg,400)});
+  q('[data-dojoin]')&&(q('[data-dojoin]').onclick=()=>{const v=q('[data-join]').value.trim(); const c=(v.match(/[?&]trip=([A-Za-z0-9_-]+)/)||[])[1]||v;
+    if(!validCode(c)){toast("That doesn't look like a trip link");return}
+    close(); history.replaceState(null,'','?trip='+c); startSync(c,{fresh:true}); toast('Joined — loading the shared trip');});
+}
 function exportBackup(){
-  const blob=new Blob([JSON.stringify(S,null,1)],{type:'application/json'});
+  const out=JSON.parse(JSON.stringify(S)); out.days.forEach(d=>{if(d.photo&&d.photo.startsWith('fs:'))d.photo=photoSrc(d.photo)});
+  const blob=new Blob([JSON.stringify(out,null,1)],{type:'application/json'});
   const a=document.createElement('a'); a.href=URL.createObjectURL(blob); a.download='trip-backup-'+new Date().toISOString().slice(0,10)+'.json'; document.body.appendChild(a); a.click(); setTimeout(()=>{URL.revokeObjectURL(a.href);a.remove()},1000);
   toast('Backup file saved — send it to whoever should get your changes');
 }
@@ -190,7 +310,7 @@ function importBackup(){
   inp.click();
 }
 function resetTrip(){confirmBox('Reset to the original itinerary?','All edits on this device are replaced by the original plan (you can Undo once).','Reset',()=>{S=JSON.parse(JSON.stringify(window.DEFAULT_STATE)); ui.day=0; changed();})}
-function resizeImage(file){return new Promise((res,rej)=>{const img=new Image();img.onload=()=>{const W=1600,s=Math.min(1,W/img.width);const c=document.createElement('canvas');c.width=Math.round(img.width*s);c.height=Math.round(img.height*s);c.getContext('2d').drawImage(img,0,0,c.width,c.height);URL.revokeObjectURL(img.src);res(c.toDataURL('image/jpeg',0.8))};img.onerror=rej;img.src=URL.createObjectURL(file)})}
+function resizeImage(file){return new Promise((res,rej)=>{const img=new Image();img.onload=()=>{const W=1600,s=Math.min(1,W/img.width);const c=document.createElement('canvas');c.width=Math.round(img.width*s);c.height=Math.round(img.height*s);c.getContext('2d').drawImage(img,0,0,c.width,c.height);URL.revokeObjectURL(img.src);let q=0.8,u=c.toDataURL('image/jpeg',q);while(u.length>800000&&q>0.35){q-=0.1;u=c.toDataURL('image/jpeg',q)}res(u)};img.onerror=rej;img.src=URL.createObjectURL(file)})}
 
 /* ---------- UI helpers ---------- */
 function toast(m){const t=document.createElement('div');t.className='toast';t.textContent=m;document.body.appendChild(t);setTimeout(()=>t.remove(),2200)}
@@ -308,7 +428,7 @@ const BL={booked:'Booked 已預訂',tobook:'To book 待預訂',toreserve:'To res
 const badge=s=>BL[s]?`<span class="bdg ${s}" style="margin-left:0;margin-top:4px">${BL[s]}</span>`:'';
 const L=(en,zh,cls='')=>`${en?`<div class="en-line ${cls}">${esc(en)}</div>`:''}${zh?`<div class="zh-line zh ${cls}">${esc(zh)}</div>`:''}`;
 function renderCover(){
-  const ph=S.days.map(d=>d.photo).filter(Boolean).slice(0,15);
+  const ph=S.days.map(d=>photoSrc(d.photo)).filter(Boolean).slice(0,15);
   const first=S.days[0]?.date, last=S.days[S.days.length-1]?.date;
   const fmt=s=>{const d=pd(s);return `${MO[d.getUTCMonth()]} ${d.getUTCDate()}, ${d.getUTCFullYear()}`};
   return `<header class="cover">
@@ -318,6 +438,7 @@ function renderCover(){
   <div class="bar"><div class="tabs" role="tablist">${[['days','Days'],['book','Bookings'],['hotels','Hotels'],['flights','Flights']].map(t=>`<button class="tab ${ui.tab===t[0]?'on':''}" data-tab="${t[0]}" role="tab" aria-selected="${ui.tab===t[0]}">${t[1]}</button>`).join('')}</div>
   <div class="sp"></div><span class="status" aria-live="polite">${esc(ui.status)}</span>
   <div class="lang">${[['both','EN+中'],['en','EN'],['zh','中']].map(l=>`<button class="pill ${ui.lang===l[0]?'gold':''}" data-lang="${l[0]}">${l[1]}</button>`).join('')}</div>
+  <button class="pill" data-share>${sync.on?'⇄ Synced':'Share'}</button>
   ${PREV&&ui.edit?`<button class="pill" data-undo>Undo</button>`:''}
   ${ui.edit?`<button class="pill" data-backup>Backup</button><button class="pill" data-restore>Restore</button><button class="pill" data-reset>Reset</button>`:''}
   <button class="pill ${ui.edit?'gold':''}" data-edit>${ui.edit?'Done editing':'Edit'}</button></div></header>`;
@@ -331,7 +452,7 @@ function renderDays(){
     ${ui.edit?`<div class="rtools"><button class="ic" data-up="${i}" aria-label="Move up">↑</button><button class="ic" data-down="${i}" aria-label="Move down">↓</button><button class="ic" data-ea="${i}" aria-label="Edit">✎</button><button class="ic" data-da="${i}" aria-label="Delete" style="color:var(--red)">✕</button></div>`:'<div></div>'}</div>`).join('');
   return `${chips}
   <section class="dayview ${ui.anim||''}">
-  <div class="hero">${d.photo?`<img src="${esc(d.photo)}" alt="">`:''}<div class="shade"></div><div class="num"><small>DAY</small><strong>${String(di+1).padStart(2,'0')}</strong></div>
+  <div class="hero">${photoSrc(d.photo)?`<img src="${esc(photoSrc(d.photo))}" alt="">`:''}<div class="shade"></div><div class="num"><small>DAY</small><strong>${String(di+1).padStart(2,'0')}</strong></div>
   ${ui.edit?`<button class="pill photoBtn" data-photo>Change photo</button>`:''}</div>
   <div class="dhead"><div class="t"><div class="date"><span class="en-line" style="display:inline">${dEn(d.date)}</span>　<span class="zh-line zh" style="display:inline">${dZh(d.date)}</span></div>
   <h2 class="en-line">${esc(d.en)}</h2><div class="pz zh zh-line">${esc(d.zh)}</div>
@@ -375,7 +496,7 @@ function render(){
   on('[data-tab]',el=>{ui.tab=el.dataset.tab;saveUi();render()});
   on('[data-lang]',el=>{ui.lang=el.dataset.lang;saveUi();render()});
   on('[data-edit]',()=>{ui.edit=!ui.edit;saveUi();render()});
-  on('[data-undo]',undo);
+  on('[data-undo]',undo); on('[data-share]',shareDlg);
   on('[data-day]',el=>{ui.day=+el.dataset.day;saveUi();render();document.querySelector('.chip.on')?.scrollIntoView({inline:'center',block:'nearest'})});
   const di=ui.day;
   on('[data-add]',()=>editAct(di,null)); on('[data-ea]',el=>editAct(di,+el.dataset.ea)); on('[data-da]',el=>delAct(di,+el.dataset.da));
@@ -417,7 +538,19 @@ document.addEventListener('visibilitychange',()=>{if(document.hidden&&dirty)save
   try{ S=await kvGet('state'); PREV=await kvGet('prev'); }catch(e){ ui.status='Storage unavailable — edits will not be kept'; }
   if(!S) S=JSON.parse(JSON.stringify(window.DEFAULT_STATE));
   baseline=JSON.stringify(S); ui.status=ui.status||''; render();
+  if(!CFG) return;
+  const fromUrl=(new URLSearchParams(location.search).get('trip'))||null, saved=localStorage.getItem('tripcode');
+  if(validCode(fromUrl)&&fromUrl!==saved){
+    // opened a share link: join it (the shared copy replaces this device's trip)
+    if(!saved&&JSON.stringify(S)!==JSON.stringify(window.DEFAULT_STATE)) await kvSet('prev',S).then(()=>{PREV=S}).catch(()=>{});
+    startSync(fromUrl,{fresh:true}); toast('Opening the shared trip');
+  } else if(validCode(saved)){
+    if(!fromUrl) history.replaceState(null,'','?trip='+saved); // keep the code in the address for Add to Home Screen
+    startSync(saved);
+  }
 })();
+addEventListener('online',()=>{if(sync.on){if(!sync.ref)startSync(sync.id);else setSyncStatus('Synced ✓')}});
+addEventListener('offline',()=>{if(sync.on)setSyncStatus('Offline — will sync later')});
 if('serviceWorker' in navigator && (location.protocol==='https:'||location.hostname==='localhost')) navigator.serviceWorker.register('sw.js').catch(()=>{});
 }
 </script>
