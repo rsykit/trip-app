@@ -70,6 +70,10 @@ h2{font:700 clamp(26px,4.4vw,36px)/1.1 Lora,serif;margin:4px 0 2px;text-wrap:bal
 .btn.danger{color:var(--red)}
 .tl{margin-top:14px;position:relative}
 .row{display:grid;grid-template-columns:146px 22px minmax(0,1fr) auto;gap:0 8px;padding:9px 0;border-bottom:1px dotted var(--line);align-items:start}
+.row[data-open]{cursor:pointer;border-radius:10px;transition:background .15s}
+.row[data-open]:hover,.row[data-open]:active{background:var(--card)}
+.dayview{touch-action:pan-y}
+@media(prefers-reduced-motion:no-preference){.dayview.in-l{animation:inL .25s ease}.dayview.in-r{animation:inR .25s ease}@keyframes inL{from{opacity:.4;transform:translateX(40px)}}@keyframes inR{from{opacity:.4;transform:translateX(-40px)}}}
 .row .tm{text-align:right;font-weight:700;font-size:14px;white-space:nowrap;padding-top:1px;font-variant-numeric:tabular-nums}
 .row .dot{width:11px;height:11px;border-radius:50%;border:2px solid var(--ink);margin:5px auto 0;background:var(--bg)}
 .row .en{font-size:16px}
@@ -322,10 +326,11 @@ function renderDays(){
   const di=ui.day=Math.min(ui.day,S.days.length-1), d=S.days[di];
   const chips=`<nav class="chips" aria-label="Days">${S.days.map((x,i)=>`<button class="chip ${i===di?'on':''}" data-day="${i}"><b>Day ${i+1} · ${dShort(x.date)}</b><span>${esc(x.en)}</span></button>`).join('')}</nav>`;
   const st=stayFor(d.date);
-  const rows=d.items.map((a,i)=>`<div class="row ${a.key?'key':''}"><div class="tm">${esc(timeLabel(a))}</div><div><div class="dot"></div></div>
+  const rows=d.items.map((a,i)=>`<div class="row ${a.key?'key':''}" data-open="${i}" role="button" tabindex="0" aria-label="Edit ${esc(a.en)}"><div class="tm">${esc(timeLabel(a))}</div><div><div class="dot"></div></div>
     <div>${L(a.en,a.zh)}${a.status?`<div>${badge(a.status)}</div>`:''}${a.tipEn||a.tipZh?`<div class="tip">${L(a.tipEn,a.tipZh)}</div>`:''}</div>
     ${ui.edit?`<div class="rtools"><button class="ic" data-up="${i}" aria-label="Move up">↑</button><button class="ic" data-down="${i}" aria-label="Move down">↓</button><button class="ic" data-ea="${i}" aria-label="Edit">✎</button><button class="ic" data-da="${i}" aria-label="Delete" style="color:var(--red)">✕</button></div>`:'<div></div>'}</div>`).join('');
   return `${chips}
+  <section class="dayview ${ui.anim||''}">
   <div class="hero">${d.photo?`<img src="${esc(d.photo)}" alt="">`:''}<div class="shade"></div><div class="num"><small>DAY</small><strong>${String(di+1).padStart(2,'0')}</strong></div>
   ${ui.edit?`<button class="pill photoBtn" data-photo>Change photo</button>`:''}</div>
   <div class="dhead"><div class="t"><div class="date"><span class="en-line" style="display:inline">${dEn(d.date)}</span>　<span class="zh-line zh" style="display:inline">${dZh(d.date)}</span></div>
@@ -333,7 +338,8 @@ function renderDays(){
   ${st?`<div class="stay"><b>STAY 住宿</b><span>${esc(st.h.en)} — night ${st.n}/${st.t}</span></div>`:(di<S.days.length-1&&ui.edit?`<div class="stay"><b>STAY</b><span>No hotel covers this night — add one in Hotels</span></div>`:'')}</div></div>
   ${ui.edit?`<div class="tools"><button class="btn pri" data-add>+ Add activity</button><button class="btn" data-eday>Edit day</button><button class="btn" data-sort>Sort by time</button><button class="btn" data-addday>+ Add day after</button><button class="btn danger" data-delday>Remove day</button></div>`:''}
   <div class="tl">${rows||`<div class="empty">No plans yet for this day.${ui.edit?'':' Tap Edit to add some.'}</div>`}</div>
-  ${d.noteEn||d.noteZh?`<div class="note"><b>TRAVEL TIP · 旅遊提示</b>${d.noteEn?`<div class="en-line">${esc(d.noteEn)}</div>`:''}${d.noteZh?`<div class="z zh zh-line">${esc(d.noteZh)}</div>`:''}</div>`:''}`;
+  ${d.noteEn||d.noteZh?`<div class="note"><b>TRAVEL TIP · 旅遊提示</b>${d.noteEn?`<div class="en-line">${esc(d.noteEn)}</div>`:''}${d.noteZh?`<div class="z zh zh-line">${esc(d.noteZh)}</div>`:''}</div>`:''}
+  </section>`;
 }
 function renderHotels(){
   const total=S.hotels.reduce((a,h)=>a+nights(h),0);
@@ -376,14 +382,36 @@ function render(){
   on('[data-up]',el=>moveAct(di,+el.dataset.up,-1)); on('[data-down]',el=>moveAct(di,+el.dataset.down,1));
   on('[data-eday]',()=>editDay(di)); on('[data-addday]',()=>addDay(di)); on('[data-delday]',()=>delDay(di)); on('[data-sort]',()=>sortActs(di));
   on('[data-photo]',()=>changePhoto(di));
+  document.querySelectorAll('[data-open]').forEach(el=>{
+    el.onclick=e=>{ if(e.target.closest('.rtools button')) return; editAct(di,+el.dataset.open); };
+    el.onkeydown=e=>{ if(e.target===el&&(e.key==='Enter'||e.key===' ')){e.preventDefault();editAct(di,+el.dataset.open);} };
+  });
+  ui.anim='';
   on('[data-addh]',()=>editHotel(null)); on('[data-eh]',el=>editHotel(+el.dataset.eh)); on('[data-dh]',el=>delHotel(+el.dataset.dh));
   on('[data-addf]',()=>editFlight(null)); on('[data-ef]',el=>editFlight(+el.dataset.ef)); on('[data-df]',el=>delFlight(+el.dataset.df));
   on('[data-trip]',editTrip);
   on('[data-backup]',exportBackup); on('[data-restore]',importBackup); on('[data-reset]',resetTrip);
   on('[data-goto]',el=>{ui.tab='days';ui.day=+el.dataset.goto;saveUi();render();window.scrollTo(0,0)});
 }
+function goDay(dir){
+  const n=ui.day+dir; if(!S||n<0||n>=S.days.length) return false;
+  ui.day=n; ui.anim=dir>0?'in-l':'in-r'; saveUi(); render();
+  document.querySelector('.chip.on')?.scrollIntoView({inline:'center',block:'nearest',behavior:'smooth'});
+  return true;
+}
 document.addEventListener('keydown',e=>{ if(ui.tab!=='days'||document.querySelector('.mask')||/INPUT|TEXTAREA|SELECT/.test(e.target.tagName))return;
-  if(e.key==='ArrowRight'&&ui.day<S.days.length-1){ui.day++;saveUi();render()} if(e.key==='ArrowLeft'&&ui.day>0){ui.day--;saveUi();render()} });
+  if(e.key==='ArrowRight') goDay(1); if(e.key==='ArrowLeft') goDay(-1); });
+/* swipe left/right on the day (below the day chips) to change day; header and chips stay put */
+let sw=null;
+document.addEventListener('touchstart',e=>{
+  if(ui.tab!=='days'||e.touches.length!==1||document.querySelector('.mask')||!e.target.closest('.dayview')){sw=null;return}
+  sw={x:e.touches[0].clientX,y:e.touches[0].clientY,t:Date.now()};
+},{passive:true});
+document.addEventListener('touchend',e=>{
+  if(!sw) return; const t=e.changedTouches[0], dx=t.clientX-sw.x, dy=t.clientY-sw.y, dt=Date.now()-sw.t; sw=null;
+  if(Math.abs(dx)<60||Math.abs(dx)<Math.abs(dy)*1.5||dt>800) return;
+  if(!goDay(dx<0?1:-1)) toast(dx<0?'That was the last day':'This is the first day');
+},{passive:true});
 document.addEventListener('visibilitychange',()=>{if(document.hidden&&dirty)save()});
 (async()=>{
   try{ S=await kvGet('state'); PREV=await kvGet('prev'); }catch(e){ ui.status='Storage unavailable — edits will not be kept'; }

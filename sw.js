@@ -1,5 +1,5 @@
 // Offline support: cache the app and photos, refresh in the background.
-const CACHE = 'trip-v1';
+const CACHE = 'trip-v2';
 const FILES = [
   './', 'index.html', 'data.js', 'manifest.webmanifest',
   'icons/icon-180.png', 'icons/icon-192.png', 'icons/icon-512.png',
